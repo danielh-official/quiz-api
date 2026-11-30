@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app import auth as auth_module
 from app.main import app
-from app.models import Review, User
+from app.models import Review, StudySession, User
 from app.schemas import CardUpdate, DeckUpdate, QuestionUpdate
 from app.services import content, study
 from app.web_app import web_claims
@@ -593,6 +593,12 @@ def test_sessions_page_lists_sessions(client: TestClient, db: Session, user: Use
     assert page.status_code == 200
     assert f'href="/app/decks/{deck.id}/sessions/{session_id}"' in page.text
     assert "in progress" in page.text and "kept forever" in page.text
+
+    db.add_all(StudySession(user_id=user.id, deck_id=deck.id, size=1) for _ in range(study.SESSIONS_PER_PAGE))
+    db.commit()
+    first, second = client.get("/app/sessions"), client.get("/app/sessions?page=2")
+    assert first.status_code == 200 and "Page 1 of 2" in first.text and 'href="?page=2"' in first.text
+    assert second.status_code == 200 and 'href="?page=1"' in second.text
 
 
 def test_settings_save_retention(client: TestClient, db: Session, user: User) -> None:
