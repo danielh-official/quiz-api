@@ -49,7 +49,9 @@ Quiz API is the user's spaced-repetition quiz app for multiple-choice questions.
   archived on their own stay archived). Archived decks are read-only until unarchived (delete still works).
   get-deck defaults to active subdecks and non-suspended questions; archived_children=true lists directly
   archived child decks; suspended=true lists only suspended cards in that deck.
-- Questions are "single" (4 options, 1 correct) or "select_two" (5 options, 2 correct). Text is Markdown.
+- Questions are "single" (1 correct), "select_two" (2 correct, 3+ options) or "multiple" (any number correct,
+  choose all that apply), each with up to 10 options. A "multiple" question has pick null: don't say how many are
+  correct. It is right only when exactly the correct set is picked. Text is Markdown.
   Options have stable ids; answers reference option ids.
 - Answers carry a confidence: confident, educated_guess or complete_guess. FSRS scheduling:
   correct+confident = Good, correct+educated_guess = Hard, anything else = Again.
@@ -266,7 +268,9 @@ def next_question(session_id: int) -> dict[str, Any]:
 def submit_answer(
     session_id: int,
     question_id: int,
-    selected: Annotated[list[str], Field(description='Option ids picked: one for "single", two for "select_two".')],
+    selected: Annotated[
+        list[str], Field(description='Option ids picked: one for "single", two for "select_two", one or more for "multiple".')
+    ],
     confidence: Annotated[Confidence, Field(description="How sure the user was before seeing the answer.")],
     pre_answer_note: Annotated[
         str | None, Field(description="The user's reasoning before seeing the answer, saved with this attempt.")

@@ -18,7 +18,7 @@
 <div class="mb-4 border-l-[3px] border-l-bad bg-bad/10 px-3 py-2.5 text-sm text-bad">{{ error }}</div>
 {% endif %}
 
-<p class="mb-2 text-sm text-mute">{{ question.type }} · pick {{ question.pick }}</p>
+<p class="mb-2 text-sm text-mute">{{ question.type }} · {% if question.pick %}pick {{ question.pick }}{% else %}pick all that apply{% endif %}</p>
 <div class="md mb-6 font-serif text-lg leading-relaxed text-ink">{{ question.stem | markdown }}</div>
 
 <ul class="mb-6 list-none border-t border-line p-0">

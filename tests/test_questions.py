@@ -14,15 +14,29 @@ from app.services import NotFound, content, study
 @pytest.mark.parametrize(
     ("type", "count", "correct", "error"),
     [
-        ("single", 3, [0], "exactly 4 options"),
+        ("single", 1, [0], "2-10 options"),
+        ("single", 11, [0], "2-10 options"),
         ("single", 4, [0, 1], "exactly 1 correct"),
         ("select_two", 5, [0], "exactly 2 correct"),
-        ("select_two", 4, [0, 1], "exactly 5 options"),
+        ("select_two", 2, [0, 1], "3-10 options"),
+        ("multiple", 4, [], "at least 1 correct"),
+        ("multiple", 1, [0], "2-10 options"),
     ],
 )
 def test_question_shape_is_enforced(type: QuestionType, count: int, correct: list[int], error: str) -> None:
     with pytest.raises(ValidationError, match=error):
         QuestionIn(type=type, stem="S", options=[OptionIn(text=f"o{i}", correct=i in correct) for i in range(count)])
+
+
+@pytest.mark.parametrize(
+    ("type", "count", "correct"),
+    [("single", 2, [1]), ("single", 10, [0]), ("select_two", 3, [0, 1]), ("multiple", 2, [0, 1]), ("multiple", 5, [0, 1, 2, 3])],
+)
+def test_flexible_shapes_are_accepted(db: Session, user: User, type: QuestionType, count: int, correct: list[int]) -> None:
+    deck = make_deck(db, user)
+    options = [OptionIn(text=f"o{i}", correct=i in correct) for i in range(count)]
+    [q] = content.create_questions(db, user, deck.id, [QuestionIn(type=type, stem="S", options=options)])
+    assert len(q.options) == count
 
 
 def test_option_texts_must_be_distinct() -> None:
@@ -122,7 +136,7 @@ def test_partial_update_keeps_other_fields(db: Session, user: User) -> None:
 def test_update_is_revalidated(db: Session, user: User) -> None:
     deck = make_deck(db, user)
     [q] = make_questions(db, user, deck)
-    with pytest.raises(ValidationError, match="exactly 5 options"):
+    with pytest.raises(ValidationError, match="exactly 2 correct"):
         content.update_question(db, user, q.id, QuestionUpdate(type="select_two"))
 
 

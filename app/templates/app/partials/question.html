@@ -12,7 +12,7 @@
     <div class="md font-serif text-xl leading-relaxed text-ink">{{ question.stem | markdown }}</div>
     <fieldset class="flex flex-col gap-1.5 border-0 p-0">
         <legend class="mb-3 font-mono text-xs text-mute">
-            {% if question.type == 'select_two' %}Pick exactly two{% else %}Pick one{% endif %}<span class="max-sm:hidden"> · keys 1–{{ labeled_options | length }}</span>
+            {% if question.type == 'select_two' %}Pick exactly two{% elif question.type == 'multiple' %}Pick all that apply{% else %}Pick one{% endif %}<span class="max-sm:hidden"> · keys 1–{{ [labeled_options | length, 9] | min }}</span>
         </legend>
         {% for o in labeled_options %}
         <label class="flex cursor-pointer items-start gap-4 rounded-lg px-4 py-3 hover:bg-surface has-checked:bg-accent/10 has-checked:shadow-[inset_3px_0_0_var(--color-accent)] has-focus-visible:outline-2 has-focus-visible:outline-accent">

@@ -6,7 +6,7 @@ from conftest import answer, make_deck, make_questions
 from sqlalchemy.orm import Session
 
 from app.models import Card, Deck, Question, Review, User
-from app.schemas import AnswerIn, CardUpdate, QuestionUpdate, SessionUpdate
+from app.schemas import AnswerIn, CardUpdate, OptionIn, QuestionIn, QuestionUpdate, SessionUpdate
 from app.services import Invalid, NotFound, content, study
 
 
@@ -168,6 +168,18 @@ def test_select_two_needs_two_picks(db: Session, user: User) -> None:
         study.submit_answer(
             db, user, start(db, user, deck), AnswerIn(question_id=q.id, selected=[q.options[0]["id"]], confidence="confident")
         )
+
+
+@pytest.mark.parametrize(("picks", "right"), [(3, True), (2, False), (4, False)])
+def test_multiple_needs_exactly_the_correct_set(db: Session, user: User, picks: int, right: bool) -> None:
+    deck = make_deck(db, user)
+    options = [OptionIn(text=f"o{i}", correct=i < 3) for i in range(4)]
+    [q] = content.create_questions(db, user, deck.id, [QuestionIn(type="multiple", stem="S", options=options)])
+    session = start(db, user, deck)
+    assert study.next_question(db, user, session)["question"]["pick"] is None
+    selected = [o["id"] for o in sorted(q.options, key=lambda o: not o["correct"])][:picks]
+    result = study.submit_answer(db, user, session, AnswerIn(question_id=q.id, selected=selected, confidence="confident"))
+    assert result["correct"] is right
 
 
 def test_foreign_sessions_and_questions_rejected(db: Session, user: User, other: User) -> None:

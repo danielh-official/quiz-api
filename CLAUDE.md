@@ -63,8 +63,8 @@ Pushes to `main` deploy to AWS Lambda through `.github/workflows/deploy.yml` aft
   test cases (input rows only; expected output = the reference query's result) > submissions, solved per dialect.
   `sql_runner` runs untrusted SQL in a fresh in-memory db per case: SQLite natively (authorizer denies ATTACH and
   PRAGMA), other dialects via sqlglot into DuckDB with external access off. Web UI under `/app/sql`.
-- **Questions** store options as JSON with stable ids. `single` = 4 options, 1 correct; `select_two` = 5 options,
-  2 correct (`schemas.QUESTION_SHAPES`). On update, passing an option's `id` back keeps it.
+- **Questions** store options as JSON with stable ids. `single` = 1 correct; `select_two` = 2 correct (3+ options);
+  `multiple` = any number correct; 2-10 options (`schemas.QUESTION_SHAPES`). On update, passing an option's `id` back keeps it.
 
 ## Tests
 

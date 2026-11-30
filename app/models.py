@@ -73,7 +73,7 @@ class Deck(Base):
 
 class Question(Base):
     __tablename__ = "questions"
-    __table_args__ = (CheckConstraint("type IN ('single', 'select_two')", name="question_type"),)
+    __table_args__ = (CheckConstraint("type IN ('single', 'select_two', 'multiple')", name="question_type"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     deck_id: Mapped[int] = mapped_column(fk("decks.id"), index=True)

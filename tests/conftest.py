@@ -70,7 +70,7 @@ def other(db: Session) -> User:
 
 
 def question_in(stem: str = "Q", type: QuestionType = "single", correct: Container[int] | None = None) -> QuestionIn:
-    count, picks = {"single": (4, 1), "select_two": (5, 2)}[type]
+    count, picks = {"single": (4, 1), "select_two": (5, 2), "multiple": (4, 3)}[type]
     correct = range(picks) if correct is None else correct
     return QuestionIn(
         type=type,
@@ -100,7 +100,7 @@ def answer(  # pylint: disable=too-many-arguments
     pre_answer_note: str | None = None,
 ) -> dict[str, Any]:
     wanted = [o for o in question.options if o["correct"] == right]
-    pick = 1 if question.type == "single" else 2
+    pick = {"single": 1, "select_two": 2, "multiple": len(wanted)}[question.type]
     selected = [o["id"] for o in wanted[:pick]]
     data = AnswerIn(question_id=question.id, selected=selected, confidence=confidence, pre_answer_note=pre_answer_note)
     return study.submit_answer(db, user, session_id, data)

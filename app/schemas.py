@@ -4,12 +4,17 @@ from zoneinfo import available_timezones
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-QuestionType = Literal["single", "select_two"]
+QuestionType = Literal["single", "select_two", "multiple"]
 Confidence = Literal["confident", "educated_guess", "complete_guess"]
 SessionMode = Literal["mixed", "new", "due"]
 
-# (option count, correct count) per question type
-QUESTION_SHAPES: dict[str, tuple[int, int]] = {"single": (4, 1), "select_two": (5, 2)}
+MAX_OPTIONS = 10
+# (fewest options, correct count) per question type; None = any number of correct options, at least one
+QUESTION_SHAPES: dict[str, tuple[int, int | None]] = {"single": (2, 1), "select_two": (3, 2), "multiple": (2, None)}
+QUESTION_TYPE_HELP = (
+    f'"single" = 1 correct. "select_two" = 2 correct (3+ options). "multiple" = any number correct, '
+    f"choose all that apply. 2-{MAX_OPTIONS} options."
+)
 
 
 class DeckCreate(BaseModel):
@@ -42,17 +47,20 @@ class OptionIn(BaseModel):
 
 
 class QuestionIn(BaseModel):
-    type: QuestionType = Field(description='"single" = 4 options, 1 correct. "select_two" = 5 options, 2 correct.')
+    type: QuestionType = Field(description=QUESTION_TYPE_HELP)
     stem: str = Field(min_length=1, max_length=5000, description="The question, Markdown.")
     options: list[OptionIn]
     explanation: str | None = Field(default=None, max_length=5000, description="Overall explanation, Markdown.")
 
     @model_validator(mode="after")
     def check_shape(self) -> Self:
-        option_count, correct_count = QUESTION_SHAPES[self.type]
-        if len(self.options) != option_count:
-            raise ValueError(f"A {self.type} question needs exactly {option_count} options.")
-        if sum(o.correct for o in self.options) != correct_count:
+        fewest, correct_count = QUESTION_SHAPES[self.type]
+        if not fewest <= len(self.options) <= MAX_OPTIONS:
+            raise ValueError(f"A {self.type} question needs {fewest}-{MAX_OPTIONS} options.")
+        correct = sum(o.correct for o in self.options)
+        if correct_count is None and not correct:
+            raise ValueError(f"A {self.type} question needs at least 1 correct option.")
+        if correct_count is not None and correct != correct_count:
             raise ValueError(f"A {self.type} question needs exactly {correct_count} correct option(s).")
         if len({o.text.strip().lower() for o in self.options}) != len(self.options):
             raise ValueError("Option texts must be distinct.")
@@ -93,7 +101,7 @@ class SessionUpdate(BaseModel):
 
 class AnswerIn(BaseModel):
     question_id: int
-    selected: list[str] = Field(min_length=1, max_length=5, description="Option ids the user picked.")
+    selected: list[str] = Field(min_length=1, max_length=MAX_OPTIONS, description="Option ids the user picked.")
     confidence: Confidence
     pre_answer_note: str | None = Field(
         default=None, max_length=10000, description="The user's thinking before seeing the answer, saved with this attempt."

@@ -249,7 +249,7 @@ def submit_answer(db: Session, user: User, session_id: int, answer: AnswerIn) ->
 
     selected = list(dict.fromkeys(answer.selected))
     pick = QUESTION_SHAPES[question.type][1]
-    if len(selected) != pick:
+    if pick is not None and len(selected) != pick:
         raise Invalid("selected", f"Pick exactly {pick} option(s).")
     if not set(selected) <= {o["id"] for o in question.options}:
         raise Invalid("selected", "Unknown option id.")

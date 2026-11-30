@@ -4,7 +4,8 @@ Spaced-repetition multiple-choice quizzes as a small FastAPI + PostgreSQL REST A
 so Claude, ChatGPT and other MCP clients can quiz you and write questions. Sign-in is GitHub OAuth, and only
 GitHub logins listed in `ALLOWED_USERS` can use it.
 
-- **Decks** nest. **Questions** are `single` (4 options, 1 correct) or `select_two` (5 options, 2 correct).
+- **Decks** nest. **Questions** have up to 10 options and are `single`
+  (1 correct), `select_two` (2 correct) or `multiple` (any number correct: choose all that apply).
 - Scheduling uses [FSRS](https://github.com/open-spaced-repetition/py-fsrs) with whole-day intervals. The
   confidence you give with each answer sets the rating.
 - Each deck has a daily new-question limit that follows Anki v3 rules. The study day starts at 4am in your timezone.

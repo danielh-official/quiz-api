@@ -403,6 +403,30 @@ def test_question_and_card_crud(client: TestClient, db: Session, user: User) -> 
     assert client.get(question_path).status_code == 404
 
 
+def test_multiple_question_form_and_study(client: TestClient, db: Session, user: User) -> None:
+    login_web(user)
+    deck = make_deck(db, user, "A11y")
+    data = {
+        "type": "multiple",
+        "stem": "Pick any",
+        "correct": ["0", "4"],
+        "option_text_0": "one",
+        "option_text_2": "two",  # row 1 was removed in the browser
+        "option_text_4": "three",
+    }
+    created = client.post(f"/app/decks/{deck.id}/questions/new", data=data)
+    assert created.status_code == 303
+    question = content.get_question(db, user, int(created.headers["location"].rsplit("/", 1)[-1]))
+    assert {o["text"]: o["correct"] for o in question.options} == {"one": True, "two": False, "three": True}
+    assert "pick all that apply" in client.get(created.headers["location"]).text
+    assert client.get(f"/app/questions/{question.id}/edit").text.count("data-option>") == 3
+    assert "Multiple" in client.get(f"/app/decks/{deck.id}").text
+
+    session_path = client.post(f"/app/decks/{deck.id}/sessions", data={}).headers["location"]
+    page = client.get(session_path).text
+    assert "Pick all that apply" in page and 'type="checkbox"' in page
+
+
 def test_archived_and_suspended_pages(client: TestClient, db: Session, user: User) -> None:
     login_web(user)
     parent = make_deck(db, user, "Parent")

@@ -13,7 +13,8 @@ Uses the Quiz API MCP tools. If none are available, see the `quiz-api` skill's C
    questions they want (default 5).
 3. **Avoid duplicates.** `search-questions` for the topic; skip or reword anything already covered.
 4. **Draft.**
-   - `single`: exactly 4 options, 1 correct. `select_two`: exactly 5 options, 2 correct.
+   - `single`: 1 correct. `select_two`: 2 correct (3+ options). `multiple`: any number correct. 2-10 options;
+     prefer 4 (`single`, `multiple`) or 5 (`select_two`) unless copying a source that differs.
    - Test understanding with scenarios ("A team needs X under constraint Y, which..."), not trivia.
    - Distractors are plausible (real services, real misconceptions), similar in length and style to the answer.
      No "all of the above", no giveaway wording.

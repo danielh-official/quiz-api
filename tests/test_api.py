@@ -92,7 +92,7 @@ def test_invalid_batch_creates_nothing(client: TestClient) -> None:
     login_as()
     deck = client.post("/decks", json={"name": "AWS"}).json()
     bad = question_in("bad").model_dump()
-    bad["options"] = bad["options"][:3]
+    bad["options"] = bad["options"][:1]
     response = client.post(f"/decks/{deck['id']}/questions", json=[question_in("ok").model_dump(), bad])
     assert response.status_code == 422
     assert client.get(f"/decks/{deck['id']}").json()["questions"] == []

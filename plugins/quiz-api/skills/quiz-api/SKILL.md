@@ -35,7 +35,8 @@ If no quiz-api tools are available, tell the user how to connect instead of pret
   decks are read-only until restored; hard delete still works. Search: `archived` = `active` | `archived` | `all`.
   `get-deck` defaults to active subdecks and non-suspended questions; `archived_children=true` lists
   directly archived child decks; `suspended=true` lists only suspended cards in that deck.
-- **Questions** are `single` (exactly 4 options, 1 correct) or `select_two` (exactly 5 options, 2 correct).
+- **Questions** have 2-10 options and are `single` (1 correct), `select_two` (2 correct, 3+ options) or `multiple`
+  (any number correct, choose all that apply; right only when exactly the correct set is picked).
   Stems, options and explanations are Markdown. Every option has a stable `id`; answers use option ids.
 - **Confidence** comes with every answer: `confident`, `educated_guess` or `complete_guess`.
   FSRS rating: correct + confident = Good, correct + educated_guess = Hard, anything else = Again.
@@ -71,7 +72,7 @@ Call `update-settings` with no arguments. If the timezone is still `UTC`, ask th
    - A heading line: `Question <answered + 1> of <size>` (from `session`).
    - The stem as a bulleted list, **one sentence per bullet**. Keep code blocks, tables and lists in the stem intact.
    - A blank line, then each option on its own line as `A. <text>`, `B. <text>`…, with a blank line between options.
-   - For `select_two`, end with "Pick two."
+   - For `select_two`, end with "Pick two." For `multiple`, end with "Pick all that apply." and never say how many.
 
    ```
    AWS > Databases > RDS

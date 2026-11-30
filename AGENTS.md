@@ -58,8 +58,8 @@ Pushes to `main` deploy to AWS Lambda through `.github/workflows/deploy.yml` aft
   new-question limits follow Anki v3 rules down the nested deck tree (`new_remaining`, `admits`).
 - **Decks nest**: study, search and stats on a deck include its subtree (`content.subtree_ids`). `content`,
   `study` and `stats` import each other, and the back-edges are lazy imports (pylint `cyclic-import` is disabled).
-- **Questions** store options as JSON with stable ids. `single` = 4 options, 1 correct; `select_two` = 5 options,
-  2 correct (`schemas.QUESTION_SHAPES`). On update, passing an option's `id` back keeps it.
+- **Questions** store options as JSON with stable ids. `single` = 1 correct; `select_two` = 2 correct (3+ options);
+  `multiple` = any number correct; 2-10 options (`schemas.QUESTION_SHAPES`). On update, passing an option's `id` back keeps it.
 
 ## Tests
 

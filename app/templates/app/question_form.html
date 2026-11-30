@@ -20,12 +20,17 @@
             <label class="flex cursor-pointer items-center gap-2 text-ink">
                 <input type="radio" name="type" value="single"{% if question.type == 'single' %} checked{% endif %}
                        onchange="window.location='{{ type_base }}?type=single'">
-                Single — 4 options, 1 correct
+                Single — 1 correct
             </label>
             <label class="flex cursor-pointer items-center gap-2 text-ink">
                 <input type="radio" name="type" value="select_two"{% if question.type == 'select_two' %} checked{% endif %}
                        onchange="window.location='{{ type_base }}?type=select_two'">
-                Select two — 5 options, 2 correct
+                Select two — 2 correct
+            </label>
+            <label class="flex cursor-pointer items-center gap-2 text-ink">
+                <input type="radio" name="type" value="multiple"{% if question.type == 'multiple' %} checked{% endif %}
+                       onchange="window.location='{{ type_base }}?type=multiple'">
+                Multiple — choose all that apply
             </label>
         </div>
     </fieldset>
@@ -50,12 +55,12 @@
 
     <div class="border-t border-line pt-4">
         <h2 class="mb-3 text-base font-semibold text-ink">Options</h2>
-        <div class="flex flex-col gap-5">
+        <div class="flex flex-col gap-5" id="options">
             {% for o in question.options %}
-            <div class="border-b border-line pb-4">
+            <div class="border-b border-line pb-4" data-option>
                 <input type="hidden" name="option_id_{{ loop.index0 }}" value="{{ o.id or '' }}">
                 <div class="mb-2 flex items-center justify-between gap-3">
-                    <span class="text-sm font-semibold text-mute">{{ 'ABCDEFGHIJ'[loop.index0] }}</span>
+                    <span class="text-sm font-semibold text-mute" data-letter>{{ 'ABCDEFGHIJ'[loop.index0] }}</span>
                     <label class="flex cursor-pointer items-center gap-2 text-sm text-ink">
                         {% if question.type == 'single' %}
                         <input type="radio" name="correct" value="{{ loop.index0 }}"{% if o.correct %} checked{% endif %} required>
@@ -75,9 +80,11 @@
                     <textarea class="min-h-16 rounded border border-line bg-surface px-3 py-2 text-ink" name="option_explanation_{{ loop.index0 }}"
                               maxlength="2000">{{ o.get('explanation') or '' }}</textarea>
                 </label>
+                <button class="mt-2 cursor-pointer border-0 bg-transparent p-0 text-sm text-bad" type="button" data-remove-option>Remove option</button>
             </div>
             {% endfor %}
         </div>
+        <button class="mt-3 cursor-pointer border-0 bg-transparent p-0 text-sm text-accent" type="button" id="add-option">Add option</button>
     </div>
 
     <label class="flex flex-col gap-1.5">
@@ -100,4 +107,37 @@
            href="{% if mode == 'edit' %}/app/questions/{{ question.id }}{% else %}/app/decks/{{ deck.id }}{% endif %}">Cancel</a>
     </div>
 </form>
+<script>
+    (() => {
+        const list = document.getElementById("options");
+        const add = document.getElementById("add-option");
+        const fewest = {{ {'single': 2, 'select_two': 3, 'multiple': 2}[question.type] }};
+        let next = list.children.length; // never reused, so field names stay unique after removals
+        const refresh = () => {
+            const rows = list.querySelectorAll("[data-option]");
+            rows.forEach((row, i) => {
+                row.querySelector("[data-letter]").textContent = "ABCDEFGHIJ"[i];
+                row.querySelector("[data-remove-option]").hidden = rows.length <= fewest;
+            });
+            add.hidden = rows.length >= 10;
+        };
+        add.addEventListener("click", () => {
+            const row = list.querySelector("[data-option]").cloneNode(true);
+            row.querySelectorAll("[name]").forEach((field) => {
+                field.name = field.name.replace(/_\d+$/, "_" + next);
+                if (field.name === "correct") { field.value = next; field.checked = false; }
+                else field.value = "";
+            });
+            next += 1;
+            list.append(row);
+            refresh();
+        });
+        list.addEventListener("click", (e) => {
+            if (!e.target.closest("[data-remove-option]")) return;
+            e.target.closest("[data-option]").remove();
+            refresh();
+        });
+        refresh();
+    })();
+</script>
 {% endblock %}

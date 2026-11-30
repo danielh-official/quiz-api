@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import re
 import secrets
 from collections import Counter
 from typing import Annotated, Any, cast
@@ -696,13 +697,16 @@ def _deck_update_from_form(form: FormData) -> DeckUpdate:
     )
 
 
+DEFAULT_OPTIONS: dict[QuestionType, int] = {"single": 4, "select_two": 5, "multiple": 4}
+
+
 def _question_type(value: object, default: QuestionType = "single") -> QuestionType:
     text = str(value or default)
     return cast(QuestionType, text if text in QUESTION_SHAPES else default)
 
 
 def _blank_question(qtype: QuestionType) -> dict[str, Any]:
-    count, _ = QUESTION_SHAPES[qtype]
+    count = DEFAULT_OPTIONS[qtype]
     return {
         "type": qtype,
         "stem": "",
@@ -714,7 +718,7 @@ def _blank_question(qtype: QuestionType) -> dict[str, Any]:
 
 
 def _pad_options(options: list[dict[str, Any]], qtype: QuestionType) -> list[dict[str, Any]]:
-    count, _ = QUESTION_SHAPES[qtype]
+    fewest, _ = QUESTION_SHAPES[qtype]
     padded = [
         {
             "id": o.get("id"),
@@ -722,23 +726,23 @@ def _pad_options(options: list[dict[str, Any]], qtype: QuestionType) -> list[dic
             "correct": bool(o.get("correct")),
             "explanation": o.get("explanation"),
         }
-        for o in options[:count]
+        for o in options
     ]
-    while len(padded) < count:
+    while len(padded) < fewest:
         padded.append({"id": None, "text": "", "correct": False, "explanation": None})
     return padded
 
 
 def _question_form_values(form: FormData) -> dict[str, Any]:
     qtype = _question_type(form.get("type"))
-    count, _ = QUESTION_SHAPES[qtype]
     if qtype == "single":
         correct_raw = str(form.get("correct") or "")
         correct_idxs = {int(correct_raw)} if correct_raw.isdigit() else set()
     else:
         correct_idxs = {int(str(v)) for v in form.getlist("correct") if str(v).isdigit()}
     options = []
-    for i in range(count):
+    # Rows can be added and removed in the browser, so indices may have gaps.
+    for i in sorted(int(key.removeprefix("option_text_")) for key in form if re.fullmatch(r"option_text_\d+", key)):
         options.append(
             {
                 "id": str(form.get(f"option_id_{i}") or "") or None,
