@@ -45,6 +45,9 @@ If no quiz-api tools are available, tell the user how to connect instead of pret
   (skipped when studying; omitted from default `get-deck` question lists) with `update-card`.
 - **Session summary**: a free-form running summary per study session, rewritten after every answer and returned
   (latest three, any deck) by `start-session`.
+- **History retention**: `list-sessions` shows past sessions. `update-settings` takes `session_retention_days` and
+  `review_retention_days` (0 = keep forever); older sessions / answers are deleted on save and on every session
+  start. Card scheduling is unaffected; stats and per-question history only cover what is kept.
 - **Daily limits**: each deck's `new_per_day` caps new questions introduced per study day, counting its subdecks.
   When studying a deck, every deck between a question and the studied deck must have allowance left.
   The study day rolls over at 4am in the user's timezone.

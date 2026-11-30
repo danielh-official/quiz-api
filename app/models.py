@@ -36,6 +36,8 @@ class User(Base):
     __table_args__ = (
         UniqueConstraint("provider", "subject"),
         CheckConstraint("desired_retention BETWEEN 0.7 AND 0.99", name="desired_retention_range"),
+        CheckConstraint("session_retention_days BETWEEN 0 AND 3650", name="session_retention_days_range"),
+        CheckConstraint("review_retention_days BETWEEN 0 AND 3650", name="review_retention_days_range"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -46,6 +48,9 @@ class User(Base):
     email: Mapped[str | None]
     timezone: Mapped[str] = mapped_column(String(64), server_default="UTC")
     desired_retention: Mapped[float] = mapped_column(Float, server_default="0.9")
+    # Delete study sessions / reviews older than this many days; 0 keeps them forever.
+    session_retention_days: Mapped[int] = mapped_column(SmallInteger, server_default="0")
+    review_retention_days: Mapped[int] = mapped_column(SmallInteger, server_default="0")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 

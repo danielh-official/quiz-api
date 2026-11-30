@@ -3,10 +3,11 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from conftest import answer, make_deck, make_questions
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Card, Deck, Question, Review, User
-from app.schemas import AnswerIn, CardUpdate, OptionIn, QuestionIn, QuestionUpdate, SessionUpdate
+from app.models import Card, Deck, Question, Review, StudySession, User
+from app.schemas import AnswerIn, CardUpdate, OptionIn, QuestionIn, QuestionUpdate, SessionUpdate, SettingsUpdate
 from app.services import Invalid, NotFound, content, study
 
 
@@ -253,3 +254,52 @@ def test_mixed_is_the_default_mode(db: Session, user: User) -> None:
     deck = make_deck(db, user)
     make_questions(db, user, deck, 1)
     assert study.start_session(db, user, deck.id)["mode"] == "mixed"
+
+
+def test_list_sessions_counts_correct_answers(db: Session, user: User) -> None:
+    deck = make_deck(db, user, "AWS")
+    q1, q2 = make_questions(db, user, deck, n=2)
+    session_id = start(db, user, deck, size=2)
+    answer(db, user, session_id, q1, right=True)
+    answer(db, user, session_id, q2, right=False)
+    study.update_session(db, user, session_id, SessionUpdate(summary="Mixed up S3 classes."))
+
+    listed = study.list_sessions(db, user)
+    assert listed["total"] == 1 and listed["pages"] == 1
+    s = listed["sessions"][0]
+    assert (s["deck_path"], s["answered"], s["correct"], s["finished"]) == (["AWS"], 2, 1, True)
+    assert s["summary"] == "Mixed up S3 classes."
+
+
+def test_retention_deletes_old_sessions_and_reviews(db: Session, user: User) -> None:
+    deck = make_deck(db, user)
+    question = make_questions(db, user, deck)[0]
+    old = start(db, user, deck)
+    answer(db, user, old, question)
+    long_ago = datetime.now(UTC) - timedelta(days=40)
+    db.get(StudySession, old).created_at = long_ago  # type: ignore[union-attr]
+    db.scalars(select(Review)).one().reviewed_at = long_ago
+    db.commit()
+
+    content.update_settings(db, user, SettingsUpdate(session_retention_days=30))  # saving prunes sessions now
+    assert db.get(StudySession, old) is None
+    review = db.scalars(select(Review)).one()
+    assert review.study_session_id is None  # the answer outlives its session
+
+    content.update_settings(db, user, SettingsUpdate(review_retention_days=60))
+    assert db.scalars(select(Review)).all() == [review]  # 40 days old: within 60
+    user.review_retention_days = 30
+    start(db, user, deck)  # starting a session prunes too
+    assert db.scalars(select(Review)).all() == []
+    assert db.scalars(select(Card)).one().reps == 1  # cards (scheduling) are untouched
+
+
+def test_retention_zero_keeps_everything(db: Session, user: User) -> None:
+    deck = make_deck(db, user)
+    question = make_questions(db, user, deck)[0]
+    session_id = start(db, user, deck)
+    answer(db, user, session_id, question)
+    db.get(StudySession, session_id).created_at = datetime.now(UTC) - timedelta(days=4000)  # type: ignore[union-attr]
+    db.commit()
+    content.update_settings(db, user, SettingsUpdate(session_retention_days=0, review_retention_days=0))
+    assert db.get(StudySession, session_id) is not None

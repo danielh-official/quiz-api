@@ -129,6 +129,11 @@ def start_session(deck_id: int, db: Db, user: Me, data: SessionCreate | None = N
     return study.start_session(db, user, deck_id, data.size if data else None, data.mode if data else "mixed")
 
 
+@router.get("/sessions")
+def list_sessions(db: Db, user: Me, page: Annotated[int, Query(ge=1)] = 1) -> Json:
+    return study.list_sessions(db, user, page)
+
+
 @router.get("/sessions/{session_id}/next")
 def next_question(session_id: int, db: Db, user: Me) -> Json:
     return study.next_question(db, user, session_id)

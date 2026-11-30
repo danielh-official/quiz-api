@@ -9,6 +9,7 @@ import secrets
 from collections import Counter
 from typing import Annotated, Any, cast
 from urllib.parse import urlencode
+from zoneinfo import available_timezones
 
 import httpx
 import nh3
@@ -43,6 +44,7 @@ from app.schemas import (
     QuestionIn,
     QuestionType,
     QuestionUpdate,
+    SettingsUpdate,
 )
 from app.services import Invalid, NotFound, content, stats, study
 from app.web import TEMPLATES
@@ -53,6 +55,7 @@ OAUTH_STATE_COOKIE = "quiz_oauth_state"
 OAUTH_VERIFIER_COOKIE = "quiz_oauth_verifier"
 OPTION_LABELS = "ABCDEFGHIJ"
 WEB_QUESTIONS_PER_PAGE = 10
+TIMEZONES = sorted(available_timezones())
 
 
 def render(name: str, request: Request, *, status_code: int = 200, **ctx: Any) -> HTMLResponse:
@@ -217,6 +220,59 @@ def archived_decks(request: Request, db: Db, user: WebUser) -> HTMLResponse:
     request.state.user = user
     decks = content.list_decks(db, user, archived=True)
     return render("app/archived.html", request, decks=decks)
+
+
+@router.get("/sessions")
+def sessions_index(request: Request, db: Db, user: WebUser, page: Annotated[int, Query(ge=1)] = 1) -> HTMLResponse:
+    request.state.user = user
+    return render("app/sessions.html", request, detail=study.list_sessions(db, user, page))
+
+
+@router.get("/settings")
+def settings_form(request: Request, user: WebUser, saved: bool = False) -> HTMLResponse:
+    request.state.user = user
+    return render("app/settings.html", request, settings=content.user_dict(user), timezones=TIMEZONES, saved=saved, error=None)
+
+
+@router.post("/settings")
+async def save_settings(request: Request, db: Db, user: WebUser) -> Response:
+    request.state.user = user
+    form = await request.form()
+    try:
+        data = SettingsUpdate(
+            timezone=str(form.get("timezone") or "").strip() or None,
+            desired_retention=_optional_float(form.get("desired_retention")),
+            session_retention_days=_retention_days(form, "session"),
+            review_retention_days=_retention_days(form, "review"),
+        )
+        content.update_settings(db, user, data)
+    except (Invalid, ValidationError, ValueError) as exc:
+        values = {**content.user_dict(user), **{k: v for k, v in form.items() if isinstance(v, str)}}
+        return render(
+            "app/settings.html",
+            request,
+            status_code=422,
+            settings=values,
+            timezones=TIMEZONES,
+            saved=False,
+            error=_form_error(exc),
+        )
+    return RedirectResponse("/app/settings?saved=1", status_code=303)
+
+
+def _retention_days(form: FormData, prefix: str) -> int:
+    """`<prefix>_action` keep -> 0, delete -> the positive `<prefix>_days`."""
+    if form.get(f"{prefix}_action") != "delete":
+        return 0
+    days = _optional_int(form.get(f"{prefix}_days"))
+    if not days or days < 1:
+        raise ValueError(f"Enter how many days of {prefix} history to keep (1 or more).")
+    return days
+
+
+def _optional_float(value: object) -> float | None:
+    text = str(value or "").strip()
+    return float(text) if text else None
 
 
 @router.get("/decks/new")

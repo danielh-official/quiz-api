@@ -494,12 +494,17 @@ def user_dict(user: User) -> dict[str, Any]:
         "email": user.email,
         "timezone": user.timezone,
         "desired_retention": user.desired_retention,
+        "session_retention_days": user.session_retention_days,
+        "review_retention_days": user.review_retention_days,
     }
 
 
 def update_settings(db: Session, user: User, data: SettingsUpdate) -> dict[str, Any]:
+    from app.services.study import prune_history  # pylint: disable=import-outside-toplevel  # import cycle
+
     for field, value in data.model_dump(exclude_unset=True, exclude_none=True).items():
         setattr(user, field, value)
+    prune_history(db, user)
     db.commit()
     return user_dict(user)
 

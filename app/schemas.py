@@ -111,6 +111,12 @@ class AnswerIn(BaseModel):
 class SettingsUpdate(BaseModel):
     timezone: str | None = None
     desired_retention: float | None = Field(default=None, ge=0.7, le=0.99)
+    session_retention_days: int | None = Field(
+        default=None, ge=0, le=3650, description="Delete study sessions older than this many days; 0 keeps them forever."
+    )
+    review_retention_days: int | None = Field(
+        default=None, ge=0, le=3650, description="Delete answer history older than this many days; 0 keeps it forever."
+    )
 
     @field_validator("timezone")
     @classmethod

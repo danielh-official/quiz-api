@@ -18,7 +18,7 @@ from app import auth as auth_module, config, mcp as mcp_module
 TOOLS = {
     "list-decks", "get-deck", "search-questions", "get-performance", "create-deck", "update-deck",
     "create-questions", "update-question", "start-session", "next-question", "submit-answer",
-    "update-session", "update-card", "update-settings",
+    "update-session", "update-card", "update-settings", "list-sessions",
     "list-exams", "get-exam", "create-exam", "update-exam", "delete-exam",
     "list-sql-topics", "create-sql-topic", "get-sql-topic", "create-sql-problem", "get-sql-problem",
     "update-sql-problem", "add-sql-test-case", "update-sql-test-case", "run-sql", "submit-sql", "get-sql-submission",

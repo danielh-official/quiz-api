@@ -9,7 +9,7 @@ from app import auth as auth_module
 from app.main import app
 from app.models import Review, User
 from app.schemas import CardUpdate, DeckUpdate, QuestionUpdate
-from app.services import content
+from app.services import content, study
 from app.web_app import web_claims
 
 
@@ -580,3 +580,40 @@ def test_deck_detail_subdeck_stats(client: TestClient, db: Session, user: User) 
     assert cells[:3] == ["0", "1", "3"]  # due, new, total
     assert 'aria-label="Due over the next 7 days: 0, 0, 0, 0, 0, 0, 0"' in row
     assert cells[-1] == "—"  # no reviews yet
+
+
+def test_sessions_page_lists_sessions(client: TestClient, db: Session, user: User) -> None:
+    login_web(user)
+    deck = make_deck(db, user, "AWS")
+    make_questions(db, user, deck, n=2)
+    assert "No sessions yet." in client.get("/app/sessions").text
+    session_id = study.start_session(db, user, deck.id)["session_id"]
+
+    page = client.get("/app/sessions")
+    assert page.status_code == 200
+    assert f'href="/app/decks/{deck.id}/sessions/{session_id}"' in page.text
+    assert "in progress" in page.text and "kept forever" in page.text
+
+
+def test_settings_save_retention(client: TestClient, db: Session, user: User) -> None:
+    login_web(user)
+    assert 'name="session_action"' in client.get("/app/settings").text
+    form = {
+        "timezone": "Europe/Paris",
+        "desired_retention": "0.85",
+        "session_action": "delete",
+        "session_days": "30",
+        "review_action": "keep",
+        "review_days": "90",  # ignored while keeping
+    }
+    saved = client.post("/app/settings", data=form)
+    assert saved.status_code == 303 and saved.headers["location"] == "/app/settings?saved=1"
+    db.refresh(user)
+    assert (user.timezone, user.desired_retention) == ("Europe/Paris", 0.85)
+    assert (user.session_retention_days, user.review_retention_days) == (30, 0)
+    assert "Sessions older than 30 days are deleted" in client.get("/app/sessions").text
+
+    missing_days = client.post("/app/settings", data={**form, "review_action": "delete", "review_days": ""})
+    assert missing_days.status_code == 422 and "how many days of review history" in missing_days.text
+    bad_tz = client.post("/app/settings", data={**form, "timezone": "Mars/Base"})
+    assert bad_tz.status_code == 422 and "Unknown IANA timezone" in bad_tz.text

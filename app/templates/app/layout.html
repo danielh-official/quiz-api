@@ -34,11 +34,13 @@
             <div class="flex shrink-0 items-center gap-4 text-mute">
                 {% if user %}
                 <nav aria-label="Sections" class="flex gap-3">
-                    {% set in_sql = request.url.path.startswith("/app/sql") %}
-                    <a class="no-underline {% if in_sql %}text-mute hover:text-ink{% else %}text-ink{% endif %}" href="/app"{% if not in_sql %} aria-current="true"{% endif %}>decks</a>
-                    <a class="no-underline {% if in_sql %}text-ink{% else %}text-mute hover:text-ink{% endif %}" href="/app/sql"{% if in_sql %} aria-current="true"{% endif %}>sql</a>
+                    {% set p = request.url.path %}
+                    {% set section = "sql" if p.startswith("/app/sql") else "sessions" if p.startswith("/app/sessions") else "settings" if p.startswith("/app/settings") else "decks" %}
+                    {% for name, href in [("decks", "/app"), ("sql", "/app/sql"), ("sessions", "/app/sessions")] %}
+                    <a class="no-underline {% if section == name %}text-ink{% else %}text-mute hover:text-ink{% endif %}" href="{{ href }}"{% if section == name %} aria-current="true"{% endif %}>{{ name }}</a>
+                    {% endfor %}
                 </nav>
-                <span>{{ user.login }}</span>
+                <a class="no-underline {% if section == 'settings' %}text-ink{% else %}text-mute hover:text-ink{% endif %}" href="/app/settings" title="Settings">{{ user.login }}</a>
                 <form method="post" action="/app/logout" class="inline">
                     <button class="cursor-pointer border-0 bg-transparent p-0 font-mono text-mute hover:text-ink" type="submit">log out</button>
                 </form>

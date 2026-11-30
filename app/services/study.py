@@ -5,7 +5,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import fsrs
-from sqlalchemy import ColumnElement, Select, exists, func, or_, select
+from sqlalchemy import ColumnElement, Select, delete, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import Card, Deck, Question, Review, StudySession, User
@@ -22,6 +22,7 @@ from app.services.content import (
     user_decks,
 )
 
+SESSIONS_PER_PAGE = 25
 RECENT_SUMMARIES = 3  # returned by start_session so the next session can pick up where the last ones left off
 
 FUZZ = True  # interval fuzzing; tests switch it off for deterministic due dates
@@ -154,6 +155,7 @@ def start_session(db: Session, user: User, deck_id: int, size: int | None = None
     # Never more questions than the deck (with its active subdecks) holds, or than the mode can serve.
     cap = {"mixed": available["total"], "new": available["new"], "due": available["due"]}[mode]
     size = max(1, min(size or deck.session_size, 500, cap))
+    prune_history(db, user)
     session = StudySession(user_id=user.id, deck_id=deck.id, size=size, mode=mode, answered=0)
     db.add(session)
     db.commit()
@@ -163,6 +165,59 @@ def start_session(db: Session, user: User, deck_id: int, size: int | None = None
         "mode": session.mode,
         "available": {"due": available["due"], "new": available["new"]},
         "recent_summaries": recent_summaries(db, user, decks),
+    }
+
+
+def prune_history(db: Session, user: User) -> None:
+    """Delete sessions / reviews past the user's retention settings (0 = keep). The caller commits.
+    Deleting a session leaves its reviews (study_session_id is set null)."""
+    # ponytail: runs on session start and settings save, not on a schedule; add a cron if history must go on time.
+    now = datetime.now(UTC)
+    if user.session_retention_days:
+        cutoff = now - timedelta(days=user.session_retention_days)
+        db.execute(delete(StudySession).where(StudySession.user_id == user.id, StudySession.created_at < cutoff))
+    if user.review_retention_days:
+        cutoff = now - timedelta(days=user.review_retention_days)
+        db.execute(delete(Review).where(Review.user_id == user.id, Review.reviewed_at < cutoff))
+
+
+def list_sessions(db: Session, user: User, page: int = 1, per_page: int = SESSIONS_PER_PAGE) -> dict[str, Any]:
+    """The user's study sessions, newest first, with how many answers were correct."""
+    total = db.scalar(select(func.count()).select_from(StudySession).where(StudySession.user_id == user.id)) or 0
+    sessions = db.scalars(
+        select(StudySession)
+        .where(StudySession.user_id == user.id)
+        .order_by(StudySession.id.desc())
+        .offset((page - 1) * per_page)
+        .limit(per_page)
+    ).all()
+    correct = dict(
+        db.execute(
+            select(Review.study_session_id, func.count())
+            .where(Review.study_session_id.in_([s.id for s in sessions]), Review.correct)
+            .group_by(Review.study_session_id)
+        ).all()
+    )
+    decks = user_decks(db, user)
+    return {
+        "sessions": [
+            {
+                "id": s.id,
+                "deck_id": s.deck_id,
+                "deck_path": path_names(decks, s.deck_id),
+                "mode": s.mode,
+                "size": s.size,
+                "answered": s.answered,
+                "correct": correct.get(s.id, 0),
+                "finished": s.finished_at is not None or s.answered >= s.size,
+                "created_at": s.created_at.isoformat(),
+                "summary": s.summary,
+            }
+            for s in sessions
+        ],
+        "page": page,
+        "pages": max(1, -(-total // per_page)),
+        "total": total,
     }
 
 

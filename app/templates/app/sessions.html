@@ -1,0 +1,42 @@
+{% extends "app/layout.html" %}
+{% set current = 'sessions' %}
+{% block title %}Sessions{% endblock %}
+{% block content %}
+<h1 class="mb-1 text-[1.75rem] font-semibold leading-tight tracking-tight text-ink">Sessions</h1>
+<p class="mb-8 text-mute">
+    {{ detail.total }} study session{{ '' if detail.total == 1 else 's' }}, newest first.
+    {% if user.session_retention_days %}Sessions older than {{ user.session_retention_days }} days are deleted{% else %}Sessions are kept forever{% endif %}
+    (<a href="/app/settings">settings</a>).
+</p>
+
+{% if detail.sessions %}
+<ul class="list-none border-t border-line p-0">
+    {% for s in detail.sessions %}
+    <li class="border-b border-line py-3">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <a class="min-w-0 font-medium text-ink no-underline hover:text-accent" href="/app/decks/{{ s.deck_id }}/sessions/{{ s.id }}">
+                {{ s.deck_path | join(' / ') }}
+            </a>
+            <span class="shrink-0 text-sm tabular-nums text-mute">
+                <time datetime="{{ s.created_at }}" data-local-date>{{ s.created_at[:10] }}</time>
+                · {{ s.mode }}
+                · {{ s.correct }}/{{ s.answered }} correct of {{ s.size }}
+                {% if not s.finished %}· <span class="text-due">in progress</span>{% endif %}
+            </span>
+        </div>
+        {% if s.summary %}
+        <details class="mt-1.5 text-sm">
+            <summary class="cursor-pointer text-mute">Summary</summary>
+            <div class="md mt-2">{{ s.summary | markdown }}</div>
+        </details>
+        {% endif %}
+    </li>
+    {% endfor %}
+</ul>
+{% include "app/partials/pager.html" %}
+{% else %}
+<div class="border-t border-line pt-6">
+    <p class="text-mute">No sessions yet.</p>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends "app/layout.html" %}
+{% set current = 'settings' %}
+{% block title %}Settings{% endblock %}
+{% macro retention(prefix, label, what, days) %}
+{% set action = settings.get(prefix ~ '_action') or ('delete' if days else 'keep') %}
+<fieldset class="flex flex-col gap-1.5">
+    <legend class="mb-1.5 text-sm text-mute">{{ label }}</legend>
+    <div class="flex flex-wrap items-center gap-2">
+        <select class="rounded border border-line bg-surface px-3 py-2 text-ink" name="{{ prefix }}_action" aria-label="{{ label }}: action">
+            <option value="keep"{% if action == 'keep' %} selected{% endif %}>Keep forever</option>
+            <option value="delete"{% if action == 'delete' %} selected{% endif %}>Delete when older than</option>
+        </select>
+        <input class="w-24 rounded border border-line bg-surface px-3 py-2 text-ink tabular-nums" type="number" min="1" max="3650"
+               name="{{ prefix }}_days" aria-label="{{ label }}: days" value="{{ settings.get(prefix ~ '_days') or days or '' }}">
+        <span class="text-mute">days</span>
+    </div>
+    <p class="text-sm text-mute">{{ what }}</p>
+</fieldset>
+{% endmacro %}
+{% block content %}
+<h1 class="mb-6 text-[1.75rem] font-semibold leading-tight tracking-tight text-ink">Settings</h1>
+
+{% if error %}
+<div class="mb-4 border-l-[3px] border-l-bad bg-bad/10 px-3 py-2.5 text-sm text-bad">{{ error }}</div>
+{% elif saved %}
+<div class="mb-4 border-l-[3px] border-l-ok bg-ok/10 px-3 py-2.5 text-sm text-ok">Saved.</div>
+{% endif %}
+
+<form method="post" action="/app/settings" class="flex flex-col gap-6"
+      onsubmit="return ![...this.querySelectorAll('select[name$=_action]')].some((s) => s.value === 'delete') || confirm('History older than the days you set will be deleted now and on every session start. Continue?')">
+    <div class="grid gap-4 sm:grid-cols-2">
+        <label class="flex flex-col gap-1.5">
+            <span class="text-sm text-mute">Timezone (study day starts at 4am)</span>
+            <input class="rounded border border-line bg-surface px-3 py-2 text-ink" type="text" name="timezone" list="timezones" required
+                   value="{{ settings.timezone }}">
+            <datalist id="timezones">{% for tz in timezones %}<option value="{{ tz }}">{% endfor %}</datalist>
+        </label>
+        <label class="flex flex-col gap-1.5">
+            <span class="text-sm text-mute">Desired retention (0.70–0.99)</span>
+            <input class="rounded border border-line bg-surface px-3 py-2 text-ink tabular-nums" type="number" name="desired_retention"
+                   min="0.7" max="0.99" step="0.01" required value="{{ settings.desired_retention }}">
+        </label>
+    </div>
+
+    <h2 class="-mb-2 border-t border-line pt-6 text-lg font-semibold text-ink">History</h2>
+    {{ retention('session', 'Study sessions', 'Past sessions and their summaries (see Sessions). Answers stay, they just lose their session.', settings.session_retention_days) }}
+    {{ retention('review', 'Answer history', 'Every answer you have given. Scheduling is unaffected (it lives on each card), but retention stats, misconceptions and per-question history only cover what is kept.', settings.review_retention_days) }}
+
+    <div class="flex flex-wrap items-center gap-4 pt-2">
+        <button class="inline-flex cursor-pointer items-center rounded border-0 bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg" type="submit">Save</button>
+        <a class="text-sm text-mute no-underline hover:text-ink" href="/app">Cancel</a>
+    </div>
+</form>
+{% endblock %}

@@ -64,6 +64,8 @@ wording and order exactly as returned, without hinting -> ask for the pick(s) an
 -> update-session with the rewritten running summary (the user's reasoning, your read, anything worth remembering).
 start-session takes mode: "mixed" (default: due first, then new), "new" (only unseen questions) or "due" (only reviews).
 start-session returns recent summaries: use them. Stop when next-question says the session is finished. On first use, check the user's timezone (update-settings).
+list-sessions shows past sessions. update-settings also sets session_retention_days / review_retention_days
+(0 = keep forever): older sessions / answers get deleted; card scheduling is unaffected.
 
 Writing questions: search-questions first to avoid duplicates; test understanding, not trivia; plausible
 distractors of similar length; an explanation on every option plus an overall explanation.
@@ -256,6 +258,14 @@ def start_session(
         return study.start_session(db, user, deck_id, size, mode)
 
 
+@mcp.tool(name="list-sessions", annotations=READ)
+def list_sessions(page: Annotated[int, Field(ge=1)] = 1) -> dict[str, Any]:
+    """List the user's study sessions, newest first (25 a page): deck path, mode, answered / size, correct count,
+    whether it finished, and its summary. Older ones may be gone if the user set session_retention_days."""
+    with caller() as (db, user):
+        return study.list_sessions(db, user, page)
+
+
 @mcp.tool(name="next-question", annotations=WRITE)
 def next_question(session_id: int) -> dict[str, Any]:
     """Next question of a session, without its answer, options shuffled. Show them as given, ask for the pick(s)
@@ -316,11 +326,25 @@ def update_card(
 def update_settings(
     timezone: Annotated[str | None, Field(description="IANA timezone, e.g. America/New_York.")] = None,
     desired_retention: Annotated[float | None, Field(description="Target recall probability, 0.70-0.99.")] = None,
+    session_retention_days: Annotated[
+        int | None, Field(ge=0, le=3650, description="Delete study sessions older than this many days; 0 keeps them.")
+    ] = None,
+    review_retention_days: Annotated[
+        int | None, Field(ge=0, le=3650, description="Delete answer history older than this many days; 0 keeps it.")
+    ] = None,
 ) -> dict[str, Any]:
     """Show the user's settings, or change them. The study day (and daily new-question limits) rolls over at
-    4am in this timezone. Call with no arguments to read the current settings."""
+    4am in this timezone. Retention deletes old sessions / answer history on save and on every session start;
+    scheduling is unaffected, but stats and per-question history only cover what is kept.
+    Call with no arguments to read the current settings."""
     with caller() as (db, user):
-        return content.update_settings(db, user, SettingsUpdate(timezone=timezone, desired_retention=desired_retention))
+        given = {
+            "timezone": timezone,
+            "desired_retention": desired_retention,
+            "session_retention_days": session_retention_days,
+            "review_retention_days": review_retention_days,
+        }
+        return content.update_settings(db, user, SettingsUpdate(**{k: v for k, v in given.items() if v is not None}))
 
 
 @mcp.tool(name="list-exams", annotations=READ)
