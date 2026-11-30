@@ -1,0 +1,28 @@
+{# Loading feedback while a request is in flight (Lambda cold starts can take seconds).
+   html.busy shows a top bar after a short delay, then a "waking the server" note; styles in frontend/src/input.css. #}
+<div id="busy" aria-hidden="true"><div class="busy-bar"></div><p class="busy-note">Waking the server…</p></div>
+<script>
+    (() => {
+        const root = document.documentElement;
+        const start = (el) => { root.classList.add("busy"); el?.setAttribute("aria-busy", "true"); };
+        const stop = () => {
+            root.classList.remove("busy");
+            document.querySelectorAll("[aria-busy=true]").forEach((el) => el.removeAttribute("aria-busy"));
+        };
+        // Full-page navigations: same-tab link clicks and plain form posts. The new page clears it.
+        document.addEventListener("click", (e) => {
+            const a = e.target.closest("a[href]");
+            if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            if (a.target || a.hasAttribute("download") || a.origin !== location.origin || a.hash) return;
+            start(a);
+        });
+        document.addEventListener("submit", (e) => {
+            if (!e.defaultPrevented) start(e.submitter); // htmx and confirm() cancels prevent default first
+        });
+        // HTMX requests.
+        document.addEventListener("htmx:beforeRequest", (e) => start(e.detail.requestConfig?.triggeringEvent?.submitter || e.detail.elt));
+        document.addEventListener("htmx:afterRequest", stop);
+        // Back/forward cache restores the page as it was when we left, bar included.
+        window.addEventListener("pageshow", stop);
+    })();
+</script>

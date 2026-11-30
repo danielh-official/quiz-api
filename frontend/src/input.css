@@ -119,3 +119,55 @@
     @apply bg-code font-semibold;
   }
 }
+
+/* Request-in-flight feedback (app/templates/_busy.html). Delays hide it on warm, fast requests. */
+#busy {
+  @apply pointer-events-none fixed inset-x-0 top-0 z-50 hidden;
+}
+
+.busy #busy {
+  @apply block;
+}
+
+.busy,
+.busy * {
+  cursor: progress;
+}
+
+.busy-bar {
+  @apply h-[3px] w-1/3 bg-accent opacity-0;
+  animation:
+    busy-in 0s 150ms forwards,
+    busy-slide 1.1s ease-in-out infinite;
+}
+
+.busy-note {
+  @apply mx-auto mt-3 w-fit rounded border border-line bg-surface px-3 py-1.5 font-mono text-xs text-mute opacity-0 shadow-sm;
+  animation: busy-in 200ms 2s forwards;
+}
+
+[aria-busy="true"] {
+  @apply opacity-60;
+}
+
+@keyframes busy-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes busy-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .busy-bar {
+    @apply w-full;
+    animation: busy-in 0s 150ms forwards;
+  }
+}
